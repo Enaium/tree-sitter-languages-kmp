@@ -1,5 +1,6 @@
 @file:Suppress("DEPRECATION")
 
+import cn.enaium.treesitter.languages.plugin.jniTargetForPlatform
 import org.gradle.api.tasks.Copy
 
 /**
@@ -8,9 +9,10 @@ import org.gradle.api.tasks.Copy
  *
  * Each is a plain java-library whose `maven` publication is created by
  * com.vanniktech.maven.publish from `components.java`; the native library
- * that `:languages:<lang>:buildJni` built for this project's platform rides
- * in `src/main/resources/lib/<os>/<arch>/` via processResources and lands in
- * the jar as `lib/<os>/<arch>/libktreesitter-<lang>.<ext>`.
+ * that `:languages:<lang>:buildJni<Platform>` built for this project's
+ * platform rides in `src/main/resources/lib/<os>/<arch>/` via
+ * processResources and lands in the jar as
+ * `lib/<os>/<arch>/libktreesitter-<lang>.<ext>`.
  *
  * Coordinates: cn.enaium.treesitter:treesitter-languages-<lang>-kmp-jni-<platform>
  * Version: <kmp-version>-fixed.<grammar-version> (mirrors the language module).
@@ -28,6 +30,7 @@ val knownPlatforms = listOf(
 val platform: String = knownPlatforms.firstOrNull { name.endsWith("-$it") }
     ?: error("Unknown JNI platform module: $name")
 val langName: String = name.removeSuffix("-$platform")
+val jniTarget = jniTargetForPlatform(platform)
 
 val (jniOs, jniArch) = when (platform) {
     "darwin-aarch64" -> "macos" to "aarch64"
@@ -60,9 +63,12 @@ version = publishVersion
 val langJniLibs = rootProject.layout.projectDirectory.dir("languages/$langName/build/jni-libs")
 
 tasks.named<Copy>("processResources") {
-    dependsOn(":languages:$langName:buildJni")
+    dependsOn(":languages:$langName:${jniTarget.buildTaskName}")
     from(langJniLibs) {
         include("lib/$jniOs/$jniArch/*")
+        // Windows shared targets also install an import library
+        // (.dll.a/.lib); only the loadable native library belongs in the jar.
+        exclude("lib/$jniOs/$jniArch/*.a", "lib/$jniOs/$jniArch/*.lib")
     }
     doLast {
         // Never ship an empty jar: the native library must be present.

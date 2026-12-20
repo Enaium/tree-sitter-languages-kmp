@@ -261,9 +261,9 @@ kotlin {
         }
     }
 
-    // The published jvm POM must reference the five JNI artifacts by
-    // coordinate (project deps are not rendered into the POM); inject them
-    // as runtime dependencies alongside whatever the build already produced.
+    // The published jvm artifact must transitively pull the five per-platform
+    // JNI native library artifacts (the JVM POM/module metadata renders the
+    // project dependencies; inject any missing entry as a safety net).
     val jniDepsForPom = jniPlatformDeps.map { suffix ->
         "cn.enaium.treesitter:treesitter-languages-$grammarName-kmp-jni-$suffix:$publishVersion"
     }
@@ -274,19 +274,22 @@ kotlin {
             // generate its POM normally.
             if (!name.contains("JvmPublication")) return@doLast
             val pom: java.io.File = destinationFile.get().asFile
-            if (pom.exists()) {
-                var text = pom.readText()
-                if (!text.contains("treesitter-languages-$grammarName-kmp-jni-")) {
-                    val deps = jniDepsForPom.joinToString("") {
-                        val (g, a, v) = it.split(":")
-                        """    <dependency><groupId>$g</groupId><artifactId>$a</artifactId><version>$v</version><scope>runtime</scope></dependency>"""
-                    }
-                    text = text.replace(
-                        "</dependencies>",
-                        "$deps\n  </dependencies>"
-                    )
-                    pom.writeText(text)
+            if (!pom.exists()) return@doLast
+            var text = pom.readText()
+            val missing = jniDepsForPom.filterNot { coord ->
+                val artifact = coord.split(":")[1]
+                text.contains("<artifactId>$artifact</artifactId>")
+            }
+            if (missing.isNotEmpty()) {
+                val deps = missing.joinToString("") {
+                    val (g, a, v) = it.split(":")
+                    """    <dependency><groupId>$g</groupId><artifactId>$a</artifactId><version>$v</version><scope>runtime</scope></dependency>"""
                 }
+                text = text.replace(
+                    "</dependencies>",
+                    "$deps\n  </dependencies>"
+                )
+                pom.writeText(text)
             }
         }
     }
@@ -385,11 +388,7 @@ tasks.withType<CInteropProcess>().configureEach {
         // Resolve the Kotlin/Native distribution at execution time: on CI the
         // toolchain is downloaded by the Kotlin plugin during the build, so it
         // is not yet present when this task is configured.
-        val konanRoot = File(System.getProperty("user.home"), ".konan")
-        val konanDist = konanRoot.listFiles { f ->
-            f.isDirectory && f.name.startsWith("kotlin-native-prebuilt")
-        }?.maxByOrNull { it.lastModified() }
-            ?: error("Kotlin/Native prebuilt distribution not found under $konanRoot")
+        val konanDist = cn.enaium.treesitter.languages.plugin.konanDistributionDir()
         val runKonan = konanDist.resolve("bin")
             .resolve(if (os.isWindows) "run_konan.bat" else "run_konan").path
         val objectFiles = grammarFiles.mapIndexed { index, src ->
@@ -446,74 +445,226 @@ val hostArch: String = when (System.getProperty("os.arch")) {
     else -> "x64"
 }
 
-// CI can cross-compile a platform different from the host (e.g. linux-aarch64
-// on an x64 runner) by overriding these properties.
-val jniOs: String = (findProperty("jni.os") as String?) ?: hostOs
-val jniArch: String = (findProperty("jni.arch") as String?) ?: hostArch
-
 val jniLibsDir = layout.buildDirectory.dir("jni-libs")
 
-val buildJni = tasks.register("buildJni") {
-    group = "build"
-    description = "Build the JNI library for platform $jniOs/$jniArch"
-    dependsOn(generateTask)
-    // -Pjni.os/-Pjni.arch change the output platform; without declaring them
-    // as inputs a cross build after a native one would be skipped as
-    // UP-TO-DATE and publish an empty jar.
-    inputs.property("jniOs", jniOs)
-    inputs.property("jniArch", jniArch)
-    outputs.dir(jniLibsDir)
-    doLast {
-        val generatedDir = layout.buildDirectory.dir("generatedGrammar").get().asFile
-        val buildDir = layout.buildDirectory.dir(".cmake/jni").get().asFile
-        val installPrefix = jniLibsDir.get().asFile
-        val installLibDir = "lib/$jniOs/$jniArch"
-        val crossArgs = mutableListOf<String>()
-        if (jniOs != hostOs || jniArch != hostArch) {
-            // Cross-compile toolchain (used by CI for linux-aarch64, darwin-x86_64).
-            if (jniOs == "macos") {
-                crossArgs += "-DCMAKE_OSX_ARCHITECTURES=" +
-                    if (jniArch == "aarch64") "arm64" else "x86_64"
-            } else if (jniOs == "linux") {
-                crossArgs += "-DCMAKE_SYSTEM_NAME=Linux"
-                crossArgs += "-DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc"
-                crossArgs += "-DCMAKE_CXX_COMPILER=aarch64-linux-gnu-g++"
-                // FindJNI does not work when cross-compiling; point it at the
-                // host JDK headers (arch-independent jni.h/jni_md.h).
-                val javaHome = System.getenv("JAVA_HOME")
-                if (javaHome != null) {
-                    crossArgs += "-DJNI_INCLUDE_DIRS=${File(javaHome, "include").path}"
+// Prepare a self-contained JNI include dir containing jni.h and the target's
+// jni_md.h. Cross-compiles cannot use FindJNI reliably: the host JDK only
+// ships its own platform's jni_md.h (e.g. darwin/jni_md.h on macOS).
+fun prepareCrossJniIncludes(targetOs: String): File {
+    val dir = layout.buildDirectory.dir("jni-includes/$targetOs").get().asFile
+    dir.mkdirs()
+    val jdkInclude = File(System.getProperty("java.home"), "include")
+    val jniHeader = File(jdkInclude, "jni.h")
+    check(jniHeader.isFile) { "jni.h not found at $jniHeader" }
+    jniHeader.copyTo(File(dir, "jni.h"), overwrite = true)
+    val mdSource = when (targetOs) {
+        "linux" -> File(jdkInclude, "linux/jni_md.h")
+        "windows" -> File(jdkInclude, "win32/jni_md.h")
+        "macos" -> File(jdkInclude, "darwin/jni_md.h")
+        else -> null
+    }
+    if (mdSource != null && mdSource.isFile) {
+        mdSource.copyTo(File(dir, "jni_md.h"), overwrite = true)
+    } else {
+        val content = when (targetOs) {
+            "linux", "macos" -> """
+                #ifndef _JNI_MD_H_
+                #define _JNI_MD_H_
+                #define JNIEXPORT __attribute__((visibility("default")))
+                #define JNIIMPORT
+                #define JNICALL
+                typedef int jint;
+                #ifdef _LP64
+                typedef long jlong;
+                #else
+                typedef long long jlong;
+                #endif
+                typedef signed char jbyte;
+                #endif
+            """.trimIndent()
+            "windows" -> """
+                #ifndef _JNI_MD_H_
+                #define _JNI_MD_H_
+                #define JNIEXPORT __declspec(dllexport)
+                #define JNIIMPORT __declspec(dllimport)
+                #define JNICALL __stdcall
+                typedef long jint;
+                typedef __int64 jlong;
+                typedef signed char jbyte;
+                #endif
+            """.trimIndent()
+            else -> error("Unsupported JNI target OS: $targetOs")
+        }
+        File(dir, "jni_md.h").writeText(content + "\n")
+    }
+    return dir
+}
+
+val downloadNativeDistribution = tasks.matching { it.name == "downloadKotlinNativeDistribution" }
+
+// One task per platform. Each writes to build/jni-libs/lib/<os>/<arch>/, so
+// all platforms can be built in a single build on macOS (arm64 native,
+// darwin-x86_64 via clang, linux/windows via the Kotlin/Native bundled
+// clang + lld cross toolchain). On Linux/Windows only the host-compatible
+// platforms can be built locally; CI builds the remaining ones on matching
+// runners.
+val jniBuildTasks: Map<String, TaskProvider<Task>> = cn.enaium.treesitter.languages.plugin.jniTargets.associate { target ->
+    target.suffix to tasks.register(target.buildTaskName) {
+        group = "build"
+        description = "Build the JNI library for platform ${target.os}/${target.arch}"
+        dependsOn(generateTask)
+        inputs.property("jniOs", target.os)
+        inputs.property("jniArch", target.arch)
+        val targetLibDir = layout.buildDirectory.dir("jni-libs/lib/${target.os}/${target.arch}")
+        outputs.dir(targetLibDir)
+        val cross = target.os != hostOs || target.arch != hostArch
+        val usesKonanWrapper = cross && hostOs == "macos" && target.os in setOf("linux", "windows")
+        if (usesKonanWrapper) {
+            // The wrapper needs the Kotlin/Native distribution and target
+            // dependencies; running the matching cinterop task guarantees both
+            // are downloaded/extracted before CMake invokes the wrapper.
+            dependsOn(downloadNativeDistribution)
+            val cinteropTaskName = when (target.konanTarget) {
+                "linux_x64" -> "cinteropTreesitterLinuxX64"
+                "linux_arm64" -> "cinteropTreesitterLinuxArm64"
+                "mingw_x64" -> "cinteropTreesitterMingwX64"
+                else -> null
+            }
+            if (cinteropTaskName != null) dependsOn(cinteropTaskName)
+        }
+        doLast {
+            val generatedDir = layout.buildDirectory.dir("generatedGrammar").get().asFile
+            val buildDir = layout.buildDirectory.dir(".cmake/jni-${target.suffix}").get().asFile
+            val installPrefix = jniLibsDir.get().asFile
+            val installLibDir = "lib/${target.os}/${target.arch}"
+            val crossArgs = mutableListOf<String>()
+            if (cross) {
+                when (target.os) {
+                    "macos" -> {
+                        check(hostOs == "macos") {
+                            "Cannot cross-compile macOS JNI from $hostOs"
+                        }
+                        crossArgs += "-DCMAKE_OSX_ARCHITECTURES=" +
+                            if (target.arch == "aarch64") "arm64" else "x86_64"
+                        crossArgs += "-DJNI_INCLUDE_DIRS=${prepareCrossJniIncludes("macos").path}"
+                    }
+                    "linux" -> {
+                        crossArgs += "-DCMAKE_SYSTEM_NAME=Linux"
+                        if (usesKonanWrapper) {
+                            val toolchainDir = layout.buildDirectory.dir("jni-toolchain/${target.suffix}").get().asFile
+                            val cc = cn.enaium.treesitter.languages.plugin.writeKonanToolWrapper(
+                                File(toolchainDir, "clang"),
+                                listOf("clang", "clang", target.konanTarget),
+                            )
+                            val ar = cn.enaium.treesitter.languages.plugin.writeKonanToolWrapper(
+                                File(toolchainDir, "llvm-ar"),
+                                listOf("llvm", "llvm-ar"),
+                            )
+                            val ranlib = cn.enaium.treesitter.languages.plugin.writeRanlibWrapper(
+                                File(toolchainDir, "ranlib"),
+                                ar,
+                            )
+                            crossArgs += "-DCMAKE_C_COMPILER=${cc.path}"
+                            crossArgs += "-DCMAKE_AR=${ar.path}"
+                            crossArgs += "-DCMAKE_RANLIB=${ranlib.path}"
+                            crossArgs += "-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY"
+                            crossArgs += "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld"
+                            crossArgs += "-DJNI_INCLUDE_DIRS=${prepareCrossJniIncludes("linux").path}"
+                        } else {
+                            check(hostOs == "linux") {
+                                "Cannot cross-compile Linux JNI from $hostOs"
+                            }
+                            val compiler = if (target.arch == "aarch64") {
+                                "aarch64-linux-gnu-gcc"
+                            } else {
+                                "x86_64-linux-gnu-gcc"
+                            }
+                            crossArgs += "-DCMAKE_C_COMPILER=$compiler"
+                            crossArgs += "-DJNI_INCLUDE_DIRS=${prepareCrossJniIncludes("linux").path}"
+                        }
+                    }
+                    "windows" -> {
+                        check(usesKonanWrapper) {
+                            "Cannot cross-compile Windows JNI from $hostOs; " +
+                                "use a Windows runner or a macOS host"
+                        }
+                        crossArgs += "-DCMAKE_SYSTEM_NAME=Windows"
+                        val toolchainDir = layout.buildDirectory.dir("jni-toolchain/${target.suffix}").get().asFile
+                        val cc = cn.enaium.treesitter.languages.plugin.writeKonanToolWrapper(
+                            File(toolchainDir, "clang"),
+                            listOf("clang", "clang", target.konanTarget),
+                        )
+                        val ar = cn.enaium.treesitter.languages.plugin.writeKonanToolWrapper(
+                            File(toolchainDir, "llvm-ar"),
+                            listOf("llvm", "llvm-ar"),
+                        )
+                        val ranlib = cn.enaium.treesitter.languages.plugin.writeRanlibWrapper(
+                            File(toolchainDir, "ranlib"),
+                            ar,
+                        )
+                        crossArgs += "-DCMAKE_C_COMPILER=${cc.path}"
+                        crossArgs += "-DCMAKE_AR=${ar.path}"
+                        crossArgs += "-DCMAKE_RANLIB=${ranlib.path}"
+                        crossArgs += "-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY"
+                        crossArgs += "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld"
+                        crossArgs += "-DJNI_INCLUDE_DIRS=${prepareCrossJniIncludes("windows").path}"
+                    }
+                    else -> error("Unsupported JNI target OS: ${target.os}")
                 }
             }
-        }
-        // Allow arbitrary extra CMake args (-Pjni.cmakeArgs=...).
-        (findProperty("jni.cmakeArgs") as String?)?.split(" ")?.filter { it.isNotBlank() }?.let {
-            crossArgs += it
-        }
-        runProcess(
-            listOf(
-                "cmake", "-S", generatedDir.path, "-B", buildDir.path,
-                "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
-                "-DCMAKE_INSTALL_PREFIX=${installPrefix.path}",
-                "-DCMAKE_INSTALL_LIBDIR=$installLibDir"
-            ) + crossArgs
-        )
-        runProcess(listOf("cmake", "--build", buildDir.path, "--config", "RelWithDebInfo"))
-        runProcess(listOf("cmake", "--install", buildDir.path, "--config", "RelWithDebInfo"))
-        // Guard against publishing empty jars: the native library must have
-        // been installed for the target platform.
-        val installed = File(installPrefix, installLibDir).listFiles()
-            ?.filter { it.isFile }
-            ?.any { it.name.startsWith("lib$jniLibName.") || it.name.startsWith("$jniLibName.") }
-            ?: false
-        check(installed) {
-            "buildJni produced no native library for $jniOs/$jniArch " +
-                "(expected in ${File(installPrefix, installLibDir).path})"
+            // Allow arbitrary extra CMake args (-Pjni.cmakeArgs=...).
+            (findProperty("jni.cmakeArgs") as String?)?.split(" ")?.filter { it.isNotBlank() }?.let {
+                crossArgs += it
+            }
+            runProcess(
+                listOf(
+                    "cmake", "-S", generatedDir.path, "-B", buildDir.path,
+                    "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
+                    "-DCMAKE_INSTALL_PREFIX=${installPrefix.path}",
+                    "-DCMAKE_INSTALL_LIBDIR=$installLibDir"
+                ) + crossArgs
+            )
+            runProcess(listOf("cmake", "--build", buildDir.path, "--config", "RelWithDebInfo"))
+            runProcess(listOf("cmake", "--install", buildDir.path, "--config", "RelWithDebInfo"))
+            // Guard against publishing empty jars: the native library must have
+            // been installed for the target platform.
+            val installed = File(installPrefix, installLibDir).listFiles()
+                ?.filter { it.isFile }
+                ?.any { it.name.startsWith("lib$jniLibName.") || it.name.startsWith("$jniLibName.") }
+                ?: false
+            check(installed) {
+                "buildJni produced no native library for ${target.os}/${target.arch} " +
+                    "(expected in ${File(installPrefix, installLibDir).path})"
+            }
         }
     }
 }
 
-tasks.named("jvmTest") { dependsOn(buildJni) }
+// CI can cross-compile a platform different from the host by overriding
+// -Pjni.os/-Pjni.arch. Without overrides buildJni builds the host platform.
+val selectedJniOs: String = (findProperty("jni.os") as String?) ?: hostOs
+val selectedJniArch: String = (findProperty("jni.arch") as String?) ?: hostArch
+val selectedJniTarget = cn.enaium.treesitter.languages.plugin.jniTargets
+    .firstOrNull { it.os == selectedJniOs && it.arch == selectedJniArch }
+    ?: error("Unsupported JNI platform: $selectedJniOs/$selectedJniArch")
+
+val buildJni = tasks.register("buildJni") {
+    group = "build"
+    description = "Build the JNI library for platform ${selectedJniTarget.os}/${selectedJniTarget.arch}"
+    dependsOn(jniBuildTasks.getValue(selectedJniTarget.suffix))
+}
+
+val buildAllJni = tasks.register("buildAllJni") {
+    group = "build"
+    description = "Build the JNI libraries for all platforms (cross-compiled on macOS)"
+    dependsOn(jniBuildTasks.values)
+}
+
+tasks.named("jvmTest") {
+    val hostTarget = cn.enaium.treesitter.languages.plugin.jniTargets
+        .firstOrNull { it.os == hostOs && it.arch == hostArch }
+    if (hostTarget != null) dependsOn(jniBuildTasks.getValue(hostTarget.suffix))
+}
 
 // ===== Android =====
 // AGP 9's KMP plugin (`com.android.kotlin.multiplatform.library`) has no
@@ -633,6 +784,38 @@ mavenPublishing {
             connection = "scm:git:git@github.com:Enaium/tree-sitter-languages-kmp.git"
             developerConnection = "scm:git:git@github.com:Enaium/tree-sitter-languages-kmp.git"
         }
+    }
+}
+
+// ===== Single-language publishing =====
+// Publishes one grammar's KMP module (jvm/android/all native klibs) together
+// with its five JNI artifacts from the local machine. On macOS arm64 this
+// cross-compiles the darwin-x86_64, linux-x86_64, linux-aarch64 and
+// windows-x86_64 JNI libraries (see buildJni<Platform>); native klib
+// cross-compilation is handled by Kotlin/Native.
+val languagePublicationTargets = listOf(
+    "KotlinMultiplatform", "Jvm", "Android",
+    "LinuxX64", "LinuxArm64", "MingwX64",
+    "MacosArm64", "IosArm64", "IosSimulatorArm64",
+)
+
+tasks.register("publishLanguageToMavenLocal") {
+    group = "publishing"
+    description = "Publish the $grammarName KMP module and all its JNI artifacts to Maven Local"
+    dependsOn("publishToMavenLocal")
+    jniPlatformDeps.forEach { suffix ->
+        dependsOn(":jni:$grammarName-$suffix:publishMavenPublicationToMavenLocal")
+    }
+}
+
+tasks.register("publishLanguageToMavenCentral") {
+    group = "publishing"
+    description = "Publish the $grammarName KMP module and all its JNI artifacts to Maven Central"
+    languagePublicationTargets.forEach { target ->
+        dependsOn("publish${target}PublicationToMavenCentralRepository")
+    }
+    jniPlatformDeps.forEach { suffix ->
+        dependsOn(":jni:$grammarName-$suffix:publishMavenPublicationToMavenCentralRepository")
     }
 }
 

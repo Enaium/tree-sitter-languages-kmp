@@ -4,7 +4,11 @@ cmake_minimum_required(VERSION 3.12.0)
 
 project(@LIBRARY@ LANGUAGES C)
 
-find_package(JNI REQUIRED)
+# Cross-compilation passes a prepared JNI include directory; only query the
+# host JDK headers when building for the host platform.
+if(NOT JNI_INCLUDE_DIRS)
+    find_package(JNI REQUIRED)
+endif()
 
 set(CMAKE_C_STANDARD 11)
 
@@ -24,6 +28,12 @@ add_compile_definitions(TREE_SITTER_HIDE_SYMBOLS)
 add_library(@LIBRARY@ SHARED @SOURCES@)
 
 set_target_properties(@LIBRARY@ PROPERTIES DEFINE_SYMBOL "")
+
+# MinGW names DLLs with a "lib" prefix by default; the JVM binding looks for
+# lib/windows/x64/ktreesitter-<lang>.dll (no prefix).
+if(WIN32)
+    set_target_properties(@LIBRARY@ PROPERTIES PREFIX "")
+endif()
 
 install(TARGETS @LIBRARY@
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}

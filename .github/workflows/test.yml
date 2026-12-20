@@ -27,27 +27,27 @@ jobs:
             jni-suffix: windows-x86_64
             cross: ""
           - name: macos-arm64
-            os: macos-14
+            os: macos-15
             jni-suffix: darwin-aarch64
             cross: ""
           - name: macos-x64
-            os: macos-14
+            os: macos-15
             jni-suffix: darwin-x86_64
             cross: macos
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
-          submodules: recursive
+          submodules: true
       # Submodules are pinned with SSH URLs; rewrite to HTTPS for CI.
       - name: Rewrite submodule URLs for CI
         run: git config --global url."https://github.com/".insteadOf "git@github.com:"
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
       - name: Install cross toolchain (linux-aarch64)
         if: matrix.cross == 'linux'
         run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu

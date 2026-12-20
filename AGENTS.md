@@ -13,7 +13,7 @@ documentation lives in `README.md`.
 
 ## Layout
 
-- `gradle/libs.versions.toml` — version catalog (Kotlin 2.3.20, AGP 9.3.1, KTreeSitter; build-logic dependencies are declared here too)
+- `gradle/libs.versions.toml` — version catalog (Kotlin 2.4.21, AGP 9.5.3, KTreeSitter; build-logic dependencies are declared here too)
 - `build-logic/` — in-house `tree-sitter-grammar` plugin (grammar file generation, JNI/CMake scaffolding, cinterop
   wiring) plus the `tree-sitter-language` convention plugin driving every `languages/*` module, and the
   `jni-language` convention plugin for the per-language per-platform JNI modules
@@ -24,9 +24,12 @@ documentation lives in `README.md`.
   its platform at `lib/<os>/<arch>/libktreesitter-<lang>.<ext>`
 - `example/` — Compose Multiplatform playground (desktop JVM, Android, iOS, macOS)
 
-Grammar quirks: `tsx` and `typescript` share the tree-sitter-typescript repository; `ocaml` builds the
-`grammars/ocaml` grammar; `php` builds `php/src`; `xml` builds `xml/src`; `smali` is pinned to `1.0.0` because its
-repo tags releases as `stable` (no `v1.0.0` tag).
+Grammar quirks: `tsx` and `typescript` share the tree-sitter-typescript repository; `csv`, `psv` and `tsv` share
+the tree-sitter-csv repository (`csv/src`, `psv/src`, `tsv/src`); `ocaml` builds the `grammars/ocaml` grammar;
+`php` builds `php/src`; `xml` builds `xml/src`. `go-sum` (`tree_sitter_gosum`) and `gpg-config`
+(`tree_sitter_gpg`) have C entry points that do not follow `tree_sitter_<name>`, so their symbols are overridden
+in `tree-sitter-language.gradle.kts`. Several tree-sitter-grammars repositories keep headers under
+`bindings/c/tree_sitter/` (listed in `subdirHeaderGrammars`) instead of `bindings/c/`.
 
 ## Building
 
@@ -38,7 +41,7 @@ repo tags releases as `stable` (no `v1.0.0` tag).
 ```
 
 Requires JDK 17+ (JDK 21 recommended), the Android SDK with NDK (see `gradle.properties`), and CMake for JNI builds.
-Gradle 9.7 / AGP 9.3.1 / Kotlin 2.3.20.
+Gradle 9.9.4 / AGP 9.5.3 / Kotlin 2.4.21.
 
 Submodules are pinned with SSH URLs. In CI (and anywhere SSH is unavailable) rewrite them before checkout:
 
@@ -48,14 +51,20 @@ git config --global url."https://github.com/".insteadOf "git@github.com:"
 
 ## Versioning
 
-Each language module publishes as `1.0.3-fixed.<grammar-tag>` (semver: the KMP library version with the grammar
-repository tag as the prerelease part), e.g. tree-sitter-java v0.23.5 -> `1.0.3-fixed.0.23.5`, tree-sitter-xml
-v0.7.0 -> `1.0.3-fixed.0.7.0`, smali -> `1.0.3-fixed.1.0.0`. The grammar tag is read from the pinned submodule at
-build time (`git describe --tags`, fetching tags/unshallowing on shallow CI checkouts). No root-level
-`project.version` is used.
+Each language module publishes as `<kmp-version>-fixed.<grammar-version>` (semver: the KMP library version with
+the grammar version as the prerelease part), e.g. tree-sitter-java v0.23.5 -> `1.0.3-fixed.0.23.5`,
+tree-sitter-xml v0.7.0 -> `1.0.3-fixed.0.7.0`.
 
-`kmpVersion` is defined in `build-logic/src/main/kotlin/tree-sitter-language.gradle.kts` and
-`build-logic/src/main/kotlin/jni-language.gradle.kts`; keep the two in sync.
+- The KMP version is independent per language via the `kmp.version.<lang>` property in `gradle.properties`
+  (the 34 original languages are pinned at `1.0.3`; languages without an entry default to `1.0.0`).
+- The grammar version is resolved from the pinned submodule at build time by the shared
+  `resolveGrammarVersion()` in `build-logic/src/main/kotlin/cn/enaium/treesitter/languages/plugin/GrammarVersion.kt`:
+  the nearest version-like tag reachable from HEAD (`v1.2.3` or `1.2.3`; non-version tags such as `stable` and
+  prereleases are excluded), falling back to `package.json` `version` for grammars without version tags
+  (`cyberchef`, `firrtl`, `move`, `po`, `re2c`, `tcl`, `ungrammar`, `vue`, `zsh`). Shallow CI checkouts are
+  unshallowed and tags fetched before retrying.
+
+No root-level `project.version` is used.
 
 ## Publishing
 
@@ -64,7 +73,7 @@ Published to Maven Central with [com.vanniktech.maven.publish](https://github.co
 Coordinates:
 
 - `cn.enaium.treesitter:treesitter-languages-<lang>-kmp` (KMP metadata) and its targets: `-kmp-jvm` (pure-Java JVM
-  jar), `-kmp-android` (AAR), `-kmp-linuxx64`, `-kmp-linuxarm64`, `-kmp-mingwx64`, `-kmp-macosx64`, `-kmp-macosarm64`,
+  jar), `-kmp-android` (AAR), `-kmp-linuxx64`, `-kmp-linuxarm64`, `-kmp-mingwx64`, `-kmp-macosarm64`,
   `-kmp-iosarm64`, `-kmp-iossimulatorarm64` (klibs with the embedded `libtree-sitter-<lang>.a` static library)
 - `cn.enaium.treesitter:treesitter-languages-<lang>-kmp-jni-<platform>` for the per-platform JNI jars
   (`darwin-aarch64`, `darwin-x86_64`, `linux-x86_64`, `linux-aarch64`, `windows-x86_64`), each embedding the native
@@ -82,8 +91,8 @@ Local publishing:
 ./gradlew :jni:java-darwin-aarch64:publishToMavenLocal # single platform jni artifact
 ```
 
-The `jni-language` convention plugin uses plain `maven-publish` (not vanniktech, which refuses publications it
-did not create) with `publishJni<Platform>PublicationToMavenCentralRepository` tasks.
+The `jni-language` convention plugin also uses `com.vanniktech.maven.publish` (publication name `maven`, tasks
+`publishMavenPublicationToMavenCentralRepository`).
 
 ### CI
 
@@ -113,13 +122,13 @@ did not create) with `publishJni<Platform>PublicationToMavenCentralRepository` t
   RUNTIME artifact; installing only `ARCHIVE` left Windows jars empty).
 - `jni-language` fails `processResources` if no native library was packaged, and `buildJni` fails if no native
   library was installed.
+- KTreeSitter 0.27.0 no longer publishes a `macosX64` klib, so the language modules expose
+  linuxX64/linuxArm64/mingwX64/macosArm64/iosArm64/iosSimulatorArm64 native targets (no `macosX64`); the
+  darwin-x86_64 JNI jar still serves JVM consumers on Intel macOS.
 - The `tree-sitter-grammar` plugin in `build-logic/` is a port of the upstream
   `io.github.tree-sitter.ktreesitter-plugin`; the published Gradle plugin is not used.
 - AGP 9's `com.android.kotlin.multiplatform.library` plugin has no `externalNativeBuild` DSL, so the Android JNI
   library is compiled directly with the NDK toolchain into `src/androidMain/jniLibs` (arm64-v8a, armeabi-v7a,
   x86_64).
-- The published KTreeSitter 0.25.1 native binding passes the Kotlin string's character count as the byte length to
-  `ts_parser_parse_string_encoding`; non-ASCII sources can be truncated on Kotlin/Native targets. Samples are ASCII
-  to avoid tripping this upstream issue (the JVM binding uses the correct UTF length).
-- Compose Multiplatform 1.12 publishes artifacts only for macosArm64 (native desktop), not linuxX64/mingwX64, so
+- Compose Multiplatform publishes native desktop artifacts only for macosArm64, not linuxX64/mingwX64, so
   the example targets macosArm64/iOS plus Android/JVM.

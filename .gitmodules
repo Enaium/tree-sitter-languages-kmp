@@ -100,3 +100,219 @@
 [submodule "languages/kotlin/tree-sitter-kotlin"]
 	path = languages/kotlin/tree-sitter-kotlin
 	url = git@github.com:fwcd/tree-sitter-kotlin.git
+[submodule "languages/arduino/tree-sitter-arduino"]
+	path = languages/arduino/tree-sitter-arduino
+	url = git@github.com:tree-sitter-grammars/tree-sitter-arduino.git
+[submodule "languages/bicep/tree-sitter-bicep"]
+	path = languages/bicep/tree-sitter-bicep
+	url = git@github.com:tree-sitter-grammars/tree-sitter-bicep.git
+[submodule "languages/bitbake/tree-sitter-bitbake"]
+	path = languages/bitbake/tree-sitter-bitbake
+	url = git@github.com:tree-sitter-grammars/tree-sitter-bitbake.git
+[submodule "languages/cairo/tree-sitter-cairo"]
+	path = languages/cairo/tree-sitter-cairo
+	url = git@github.com:tree-sitter-grammars/tree-sitter-cairo.git
+[submodule "languages/capnp/tree-sitter-capnp"]
+	path = languages/capnp/tree-sitter-capnp
+	url = git@github.com:tree-sitter-grammars/tree-sitter-capnp.git
+[submodule "languages/chatito/tree-sitter-chatito"]
+	path = languages/chatito/tree-sitter-chatito
+	url = git@github.com:tree-sitter-grammars/tree-sitter-chatito.git
+[submodule "languages/commonlisp/tree-sitter-commonlisp"]
+	path = languages/commonlisp/tree-sitter-commonlisp
+	url = git@github.com:tree-sitter-grammars/tree-sitter-commonlisp.git
+[submodule "languages/cpon/tree-sitter-cpon"]
+	path = languages/cpon/tree-sitter-cpon
+	url = git@github.com:tree-sitter-grammars/tree-sitter-cpon.git
+[submodule "languages/cst/tree-sitter-cst"]
+	path = languages/cst/tree-sitter-cst
+	url = git@github.com:tree-sitter-grammars/tree-sitter-cst.git
+[submodule "languages/csv/tree-sitter-csv"]
+	path = languages/csv/tree-sitter-csv
+	url = git@github.com:tree-sitter-grammars/tree-sitter-csv.git
+[submodule "languages/psv/tree-sitter-psv"]
+	path = languages/psv/tree-sitter-psv
+	url = git@github.com:tree-sitter-grammars/tree-sitter-csv.git
+[submodule "languages/tsv/tree-sitter-tsv"]
+	path = languages/tsv/tree-sitter-tsv
+	url = git@github.com:tree-sitter-grammars/tree-sitter-csv.git
+[submodule "languages/cuda/tree-sitter-cuda"]
+	path = languages/cuda/tree-sitter-cuda
+	url = git@github.com:tree-sitter-grammars/tree-sitter-cuda.git
+[submodule "languages/cyberchef/tree-sitter-cyberchef"]
+	path = languages/cyberchef/tree-sitter-cyberchef
+	url = git@github.com:tree-sitter-grammars/tree-sitter-cyberchef.git
+[submodule "languages/doxygen/tree-sitter-doxygen"]
+	path = languages/doxygen/tree-sitter-doxygen
+	url = git@github.com:tree-sitter-grammars/tree-sitter-doxygen.git
+[submodule "languages/firrtl/tree-sitter-firrtl"]
+	path = languages/firrtl/tree-sitter-firrtl
+	url = git@github.com:tree-sitter-grammars/tree-sitter-firrtl.git
+[submodule "languages/func/tree-sitter-func"]
+	path = languages/func/tree-sitter-func
+	url = git@github.com:tree-sitter-grammars/tree-sitter-func.git
+[submodule "languages/gitattributes/tree-sitter-gitattributes"]
+	path = languages/gitattributes/tree-sitter-gitattributes
+	url = git@github.com:tree-sitter-grammars/tree-sitter-gitattributes.git
+[submodule "languages/gn/tree-sitter-gn"]
+	path = languages/gn/tree-sitter-gn
+	url = git@github.com:tree-sitter-grammars/tree-sitter-gn.git
+[submodule "languages/go-sum/tree-sitter-go-sum"]
+	path = languages/go-sum/tree-sitter-go-sum
+	url = git@github.com:tree-sitter-grammars/tree-sitter-go-sum.git
+[submodule "languages/gpg-config/tree-sitter-gpg-config"]
+	path = languages/gpg-config/tree-sitter-gpg-config
+	url = git@github.com:tree-sitter-grammars/tree-sitter-gpg-config.git
+[submodule "languages/gstlaunch/tree-sitter-gstlaunch"]
+	path = languages/gstlaunch/tree-sitter-gstlaunch
+	url = git@github.com:tree-sitter-grammars/tree-sitter-gstlaunch.git
+[submodule "languages/hare/tree-sitter-hare"]
+	path = languages/hare/tree-sitter-hare
+	url = git@github.com:tree-sitter-grammars/tree-sitter-hare.git
+[submodule "languages/hcl/tree-sitter-hcl"]
+	path = languages/hcl/tree-sitter-hcl
+	url = git@github.com:tree-sitter-grammars/tree-sitter-hcl.git
+[submodule "languages/hlsl/tree-sitter-hlsl"]
+	path = languages/hlsl/tree-sitter-hlsl
+	url = git@github.com:tree-sitter-grammars/tree-sitter-hlsl.git
+[submodule "languages/hyprlang/tree-sitter-hyprlang"]
+	path = languages/hyprlang/tree-sitter-hyprlang
+	url = git@github.com:tree-sitter-grammars/tree-sitter-hyprlang.git
+[submodule "languages/ispc/tree-sitter-ispc"]
+	path = languages/ispc/tree-sitter-ispc
+	url = git@github.com:tree-sitter-grammars/tree-sitter-ispc.git
+[submodule "languages/kconfig/tree-sitter-kconfig"]
+	path = languages/kconfig/tree-sitter-kconfig
+	url = git@github.com:tree-sitter-grammars/tree-sitter-kconfig.git
+[submodule "languages/kdl/tree-sitter-kdl"]
+	path = languages/kdl/tree-sitter-kdl
+	url = git@github.com:tree-sitter-grammars/tree-sitter-kdl.git
+[submodule "languages/linkerscript/tree-sitter-linkerscript"]
+	path = languages/linkerscript/tree-sitter-linkerscript
+	url = git@github.com:tree-sitter-grammars/tree-sitter-linkerscript.git
+[submodule "languages/luadoc/tree-sitter-luadoc"]
+	path = languages/luadoc/tree-sitter-luadoc
+	url = git@github.com:tree-sitter-grammars/tree-sitter-luadoc.git
+[submodule "languages/luap/tree-sitter-luap"]
+	path = languages/luap/tree-sitter-luap
+	url = git@github.com:tree-sitter-grammars/tree-sitter-luap.git
+[submodule "languages/luau/tree-sitter-luau"]
+	path = languages/luau/tree-sitter-luau
+	url = git@github.com:tree-sitter-grammars/tree-sitter-luau.git
+[submodule "languages/make/tree-sitter-make"]
+	path = languages/make/tree-sitter-make
+	url = git@github.com:tree-sitter-grammars/tree-sitter-make.git
+[submodule "languages/meson/tree-sitter-meson"]
+	path = languages/meson/tree-sitter-meson
+	url = git@github.com:tree-sitter-grammars/tree-sitter-meson.git
+[submodule "languages/move/tree-sitter-move"]
+	path = languages/move/tree-sitter-move
+	url = git@github.com:tree-sitter-grammars/tree-sitter-move.git
+[submodule "languages/nqc/tree-sitter-nqc"]
+	path = languages/nqc/tree-sitter-nqc
+	url = git@github.com:tree-sitter-grammars/tree-sitter-nqc.git
+[submodule "languages/objc/tree-sitter-objc"]
+	path = languages/objc/tree-sitter-objc
+	url = git@github.com:tree-sitter-grammars/tree-sitter-objc.git
+[submodule "languages/odin/tree-sitter-odin"]
+	path = languages/odin/tree-sitter-odin
+	url = git@github.com:tree-sitter-grammars/tree-sitter-odin.git
+[submodule "languages/pem/tree-sitter-pem"]
+	path = languages/pem/tree-sitter-pem
+	url = git@github.com:tree-sitter-grammars/tree-sitter-pem.git
+[submodule "languages/po/tree-sitter-po"]
+	path = languages/po/tree-sitter-po
+	url = git@github.com:tree-sitter-grammars/tree-sitter-po.git
+[submodule "languages/poe-filter/tree-sitter-poe-filter"]
+	path = languages/poe-filter/tree-sitter-poe-filter
+	url = git@github.com:tree-sitter-grammars/tree-sitter-poe-filter.git
+[submodule "languages/pony/tree-sitter-pony"]
+	path = languages/pony/tree-sitter-pony
+	url = git@github.com:tree-sitter-grammars/tree-sitter-pony.git
+[submodule "languages/printf/tree-sitter-printf"]
+	path = languages/printf/tree-sitter-printf
+	url = git@github.com:tree-sitter-grammars/tree-sitter-printf.git
+[submodule "languages/puppet/tree-sitter-puppet"]
+	path = languages/puppet/tree-sitter-puppet
+	url = git@github.com:tree-sitter-grammars/tree-sitter-puppet.git
+[submodule "languages/pymanifest/tree-sitter-pymanifest"]
+	path = languages/pymanifest/tree-sitter-pymanifest
+	url = git@github.com:tree-sitter-grammars/tree-sitter-pymanifest.git
+[submodule "languages/qmldir/tree-sitter-qmldir"]
+	path = languages/qmldir/tree-sitter-qmldir
+	url = git@github.com:tree-sitter-grammars/tree-sitter-qmldir.git
+[submodule "languages/query/tree-sitter-query"]
+	path = languages/query/tree-sitter-query
+	url = git@github.com:tree-sitter-grammars/tree-sitter-query.git
+[submodule "languages/re2c/tree-sitter-re2c"]
+	path = languages/re2c/tree-sitter-re2c
+	url = git@github.com:tree-sitter-grammars/tree-sitter-re2c.git
+[submodule "languages/readline/tree-sitter-readline"]
+	path = languages/readline/tree-sitter-readline
+	url = git@github.com:tree-sitter-grammars/tree-sitter-readline.git
+[submodule "languages/requirements/tree-sitter-requirements"]
+	path = languages/requirements/tree-sitter-requirements
+	url = git@github.com:tree-sitter-grammars/tree-sitter-requirements.git
+[submodule "languages/ron/tree-sitter-ron"]
+	path = languages/ron/tree-sitter-ron
+	url = git@github.com:tree-sitter-grammars/tree-sitter-ron.git
+[submodule "languages/scss/tree-sitter-scss"]
+	path = languages/scss/tree-sitter-scss
+	url = git@github.com:tree-sitter-grammars/tree-sitter-scss.git
+[submodule "languages/slang/tree-sitter-slang"]
+	path = languages/slang/tree-sitter-slang
+	url = git@github.com:tree-sitter-grammars/tree-sitter-slang.git
+[submodule "languages/squirrel/tree-sitter-squirrel"]
+	path = languages/squirrel/tree-sitter-squirrel
+	url = git@github.com:tree-sitter-grammars/tree-sitter-squirrel.git
+[submodule "languages/ssh-config/tree-sitter-ssh-config"]
+	path = languages/ssh-config/tree-sitter-ssh-config
+	url = git@github.com:tree-sitter-grammars/tree-sitter-ssh-config.git
+[submodule "languages/starlark/tree-sitter-starlark"]
+	path = languages/starlark/tree-sitter-starlark
+	url = git@github.com:tree-sitter-grammars/tree-sitter-starlark.git
+[submodule "languages/svelte/tree-sitter-svelte"]
+	path = languages/svelte/tree-sitter-svelte
+	url = git@github.com:tree-sitter-grammars/tree-sitter-svelte.git
+[submodule "languages/tablegen/tree-sitter-tablegen"]
+	path = languages/tablegen/tree-sitter-tablegen
+	url = git@github.com:tree-sitter-grammars/tree-sitter-tablegen.git
+[submodule "languages/tcl/tree-sitter-tcl"]
+	path = languages/tcl/tree-sitter-tcl
+	url = git@github.com:tree-sitter-grammars/tree-sitter-tcl.git
+[submodule "languages/thrift/tree-sitter-thrift"]
+	path = languages/thrift/tree-sitter-thrift
+	url = git@github.com:tree-sitter-grammars/tree-sitter-thrift.git
+[submodule "languages/udev/tree-sitter-udev"]
+	path = languages/udev/tree-sitter-udev
+	url = git@github.com:tree-sitter-grammars/tree-sitter-udev.git
+[submodule "languages/ungrammar/tree-sitter-ungrammar"]
+	path = languages/ungrammar/tree-sitter-ungrammar
+	url = git@github.com:tree-sitter-grammars/tree-sitter-ungrammar.git
+[submodule "languages/uxntal/tree-sitter-uxntal"]
+	path = languages/uxntal/tree-sitter-uxntal
+	url = git@github.com:tree-sitter-grammars/tree-sitter-uxntal.git
+[submodule "languages/vim/tree-sitter-vim"]
+	path = languages/vim/tree-sitter-vim
+	url = git@github.com:tree-sitter-grammars/tree-sitter-vim.git
+[submodule "languages/vue/tree-sitter-vue"]
+	path = languages/vue/tree-sitter-vue
+	url = git@github.com:tree-sitter-grammars/tree-sitter-vue.git
+[submodule "languages/wgsl-bevy/tree-sitter-wgsl-bevy"]
+	path = languages/wgsl-bevy/tree-sitter-wgsl-bevy
+	url = git@github.com:tree-sitter-grammars/tree-sitter-wgsl-bevy.git
+[submodule "languages/xcompose/tree-sitter-xcompose"]
+	path = languages/xcompose/tree-sitter-xcompose
+	url = git@github.com:tree-sitter-grammars/tree-sitter-xcompose.git
+[submodule "languages/yuck/tree-sitter-yuck"]
+	path = languages/yuck/tree-sitter-yuck
+	url = git@github.com:tree-sitter-grammars/tree-sitter-yuck.git
+[submodule "languages/zig/tree-sitter-zig"]
+	path = languages/zig/tree-sitter-zig
+	url = git@github.com:tree-sitter-grammars/tree-sitter-zig.git
+[submodule "languages/zsh/tree-sitter-zsh"]
+	path = languages/zsh/tree-sitter-zsh
+	url = git@github.com:tree-sitter-grammars/tree-sitter-zsh.git
+[submodule "languages/hexpat/tree-sitter-hexpat"]
+	path = languages/hexpat/tree-sitter-hexpat
+	url = git@github.com:Enaium/tree-sitter-hexpat.git

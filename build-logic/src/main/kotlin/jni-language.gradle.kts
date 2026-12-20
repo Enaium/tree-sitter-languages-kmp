@@ -13,7 +13,7 @@ import org.gradle.api.tasks.Copy
  * the jar as `lib/<os>/<arch>/libktreesitter-<lang>.<ext>`.
  *
  * Coordinates: cn.enaium.treesitter:treesitter-languages-<lang>-kmp-jni-<platform>
- * Version: grammar repository tag + .1 release suffix.
+ * Version: <kmp-version>-fixed.<grammar-version> (mirrors the language module).
  */
 plugins {
     `java-library`
@@ -45,33 +45,16 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
-// Version mirrors the language module: grammar repository tag + .1.
+// Version mirrors the language module (kmp version + grammar repository tag).
 // Resolved directly from the submodule so it does not depend on the
 // evaluation order of the language project.
 val grammarDir = rootProject.layout.projectDirectory.dir("languages/$langName/tree-sitter-$langName").asFile
-
-fun runGit(vararg args: String): Pair<Int, String> {
-    val process = ProcessBuilder(*args).directory(grammarDir).start()
-    val out = process.inputStream.bufferedReader().readText().trim()
-    return process.waitFor() to out
-}
-
-var grammarTag: String? = runGit("git", "describe", "--tags", "--abbrev=0").let { (code, tag) ->
-    if (code == 0 && tag.isNotEmpty()) tag.removePrefix("v") else null
-}
-if (grammarTag == null) {
-    runGit("git", "fetch", "--unshallow", "--tags", "--quiet", "origin")
-    grammarTag = runGit("git", "describe", "--tags", "--abbrev=0").let { (code, tag) ->
-        if (code == 0 && tag.isNotEmpty()) tag.removePrefix("v") else null
-    }
-}
-val kmpVersion = "1.0.3"
-val publishVersion: String = if (langName == "smali") {
-    "$kmpVersion-fixed.1.0.0"
-} else {
-    check(grammarTag != null) { "Cannot determine version for grammar $langName (git describe failed)" }
-    "$kmpVersion-fixed.$grammarTag"
-}
+val grammarTag: String =
+    cn.enaium.treesitter.languages.plugin.resolveGrammarVersion(grammarDir)
+        ?: error("Cannot determine version for grammar $langName (no version tag and no package.json version)")
+// Independent per-language KMP version (kmp.version.<lang>), default 1.0.0.
+val kmpVersion: String = (findProperty("kmp.version.$langName") as String?) ?: "1.0.0"
+val publishVersion: String = "$kmpVersion-fixed.$grammarTag"
 version = publishVersion
 
 val langJniLibs = rootProject.layout.projectDirectory.dir("languages/$langName/build/jni-libs")

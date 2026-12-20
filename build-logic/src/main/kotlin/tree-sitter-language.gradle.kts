@@ -40,7 +40,7 @@ plugins {
 apply<cn.enaium.treesitter.languages.plugin.GrammarPlugin>()
 
 // Versions mirrored from gradle/libs.versions.toml.
-private val ktreesitterVersion = "0.25.1"
+private val ktreesitterVersion = "0.27.0"
 
 // ===== Grammar identity, derived from the module name =====
 val grammarName: String = project.name
@@ -49,43 +49,27 @@ val className: String =
         part.replaceFirstChar { it.uppercaseChar() }
     }
 val packageName: String = "cn.enaium.treesitter.languages." + grammarName.replace("-", "")
-val cSymbol: String = "tree_sitter_" + grammarName.replace("-", "_")
+val cSymbol: String = when (grammarName) {
+    // Repositories whose C entry point does not follow tree_sitter_<name>.
+    "go-sum" -> "tree_sitter_gosum"
+    "gpg-config" -> "tree_sitter_gpg"
+    else -> "tree_sitter_" + grammarName.replace("-", "_")
+}
 
 val grammarDir: File = projectDir.resolve("tree-sitter-$grammarName")
 val libsDir: File = layout.buildDirectory.dir("libs").get().asFile
 
 // Version each module by its grammar repository tag (e.g. tree-sitter-java
 // v0.23.5 -> 0.23.5) so published artifacts track the grammar version.
-// CI checks submodules out without tags, so fall back to fetching them
-// (the checkout URL rewrite applies to submodule remotes too).
-fun resolveGrammarVersion(): String {
-    fun run(vararg args: String): Pair<Int, String> {
-        val process = ProcessBuilder(*args).directory(grammarDir).start()
-        val out = process.inputStream.bufferedReader().readText().trim()
-        return process.waitFor() to out
-    }
-    val (code, tag) = run("git", "describe", "--tags", "--abbrev=0")
-    if (code == 0 && tag.isNotEmpty()) return tag.removePrefix("v")
-    // actions/checkout checks submodules out shallow without tags; unshallow
-    // (no-op on full clones) so the describe succeeds.
-    run("git", "fetch", "--unshallow", "--tags", "--quiet", "origin")
-    val (code2, tag2) = run("git", "describe", "--tags", "--abbrev=0")
-    check(code2 == 0 && tag2.isNotEmpty()) {
-        "Cannot determine version for grammar $grammarName (git describe failed)"
-    }
-    return tag2.removePrefix("v")
-}
-
-val grammarVersion: String = if (grammarName == "smali") {
-    // tree-sitter-smali tags releases as "stable" (no v1.0.0 tag exists).
-    "1.0.0"
-} else {
-    resolveGrammarVersion()
-}
+val grammarVersion: String =
+    cn.enaium.treesitter.languages.plugin.resolveGrammarVersion(grammarDir)
+        ?: error("Cannot determine version for grammar $grammarName (no version tag and no package.json version)")
 // Release version: the KMP library version, a "-fixed." marker and the
 // grammar repository tag as the semver prerelease part
-// (e.g. tree-sitter-java v0.23.5 -> 1.0.3-fixed.0.23.5).
-val kmpVersion = "1.0.3"
+// (e.g. tree-sitter-java v0.23.5 -> 1.0.3-fixed.0.23.5). The KMP version is
+// independent per language via the kmp.version.<lang> property; languages
+// without an entry default to 1.0.0.
+val kmpVersion: String = (findProperty("kmp.version.$grammarName") as String?) ?: "1.0.0"
 val publishVersion: String = "$kmpVersion-fixed.$grammarVersion"
 version = publishVersion
 val jniLibName: String = "ktreesitter-$grammarName"
@@ -95,18 +79,32 @@ val grammarSrcDirs: List<String> = when (grammarName) {
     "php" -> listOf("php/src")
     "typescript" -> listOf("typescript/src")
     "tsx" -> listOf("tsx/src")
+    "csv" -> listOf("csv/src")
+    "psv" -> listOf("psv/src")
+    "tsv" -> listOf("tsv/src")
     "ocaml" -> listOf("grammars/ocaml/src")
     "xml" -> listOf("xml/src")
     "markdown" -> listOf("tree-sitter-markdown/src")
     else -> listOf("src")
 }
 
+// Grammars whose C header lives under bindings/c/tree_sitter instead of
+// bindings/c (the tree-sitter-grammars org layout).
+val subdirHeaderGrammars = setOf(
+    "arduino", "bitbake", "chatito", "cst", "csv", "cuda", "cyberchef",
+    "doxygen", "gitattributes", "go-sum", "gpg-config", "hcl", "hyprlang",
+    "kdl", "luadoc", "make", "pem", "poe-filter", "printf", "pymanifest",
+    "qmldir", "query", "readline", "requirements", "scss", "ssh-config",
+    "starlark", "tcl", "udev", "vue", "wgsl-bevy", "xcompose",
+    "lua", "yaml", "diff",
+)
+
 // Extra C header include directories (some grammars keep headers under a
 // bindings/c/tree_sitter subdirectory instead of bindings/c).
-val grammarHeaderDirs: List<String> = when (grammarName) {
-    "lua", "yaml", "diff" -> listOf("bindings/c/tree_sitter")
-    "markdown" -> listOf("tree-sitter-markdown/bindings/c/tree_sitter")
-    "smali" -> listOf("bindings/swift")
+val grammarHeaderDirs: List<String> = when {
+    grammarName == "markdown" -> listOf("tree-sitter-markdown/bindings/c/tree_sitter")
+    grammarName == "smali" -> listOf("bindings/swift")
+    grammarName in subdirHeaderGrammars -> listOf("bindings/c/tree_sitter")
     else -> emptyList()
 }
 
@@ -249,18 +247,17 @@ val jniPlatformDeps = listOf(
 )
 
 kotlin {
-    jvm() {
-        // The JVM artifact is pure Java; the native library comes from the
-        // per-platform JNI artifacts published alongside it — one artifact per
-        // language per platform (sdl-kmp layout). Within this build the
-        // generated :jni:<lang>-<platform> projects are depended on directly
-        // so consumers (e.g. :example) resolve everything as project deps;
-        // the published POM still carries the five coordinates as runtime
-        // dependencies for external consumers.
-        sourceSets["jvmMain"].dependencies {
-            jniPlatformDeps.forEach { suffix ->
-                runtimeOnly(project(":jni:$grammarName-$suffix"))
-            }
+    jvm()
+    // The JVM artifact is pure Java; the native library comes from the
+    // per-platform JNI artifacts published alongside it — one artifact per
+    // language per platform (sdl-kmp layout). Within this build the
+    // generated :jni:<lang>-<platform> projects are depended on directly
+    // so consumers (e.g. :example) resolve everything as project deps;
+    // the published POM still carries the five coordinates as runtime
+    // dependencies for external consumers.
+    sourceSets["jvmMain"].dependencies {
+        jniPlatformDeps.forEach { suffix ->
+            runtimeOnly(project(":jni:$grammarName-$suffix"))
         }
     }
 
@@ -304,7 +301,6 @@ kotlin {
     linuxX64 { treesitter() }
     linuxArm64 { treesitter() }
     mingwX64 { treesitter() }
-    macosX64 { treesitter() }
     macosArm64 { treesitter() }
     iosArm64 { treesitter() }
     iosSimulatorArm64 { treesitter() }

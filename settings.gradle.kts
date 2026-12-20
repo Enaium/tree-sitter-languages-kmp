@@ -33,7 +33,7 @@ file("languages").listFiles { file -> file.isDirectory }?.forEach { lang ->
 // per platform, sdl-kmp layout). Each is a real project with its own build
 // script, so com.vanniktech.maven.publish creates its `maven` publication
 // normally; the sources live under build/ (gitignored) instead of polluting
-// the repository with 170 empty module directories.
+// the repository with hundreds of empty module directories.
 val jniModulesDir = rootDir.resolve("build/jni-modules")
 val jniPlatforms = listOf(
     "darwin-aarch64", "darwin-x86_64",

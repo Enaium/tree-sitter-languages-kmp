@@ -46,11 +46,19 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
-        with:
-          submodules: true
 
+      # Initialize only top-level submodules: some grammar repos contain
+      # nested submodules (e.g. tree-sitter-cuda/tree-sitter-cpp) that have no
+      # .gitmodules entry and are not needed to build the grammars.
       - name: Rewrite submodule URLs for CI
-        run: git config --global url."https://github.com/".insteadOf "git@github.com:"
+        shell: bash
+        run: |
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git config --global core.longpaths true
+
+      - name: Check out submodules
+        shell: bash
+        run: git submodule update --init --force --depth=1 --jobs 8
 
       - name: Configure JDK 17
         uses: actions/setup-java@v5
@@ -142,11 +150,19 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
-        with:
-          submodules: true
 
+      # Initialize only top-level submodules: some grammar repos contain
+      # nested submodules (e.g. tree-sitter-cuda/tree-sitter-cpp) that have no
+      # .gitmodules entry and are not needed to build the grammars.
       - name: Rewrite submodule URLs for CI
-        run: git config --global url."https://github.com/".insteadOf "git@github.com:"
+        shell: bash
+        run: |
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git config --global core.longpaths true
+
+      - name: Check out submodules
+        shell: bash
+        run: git submodule update --init --force --depth=1 --jobs 8
 
       - name: Configure JDK 17
         uses: actions/setup-java@v5
@@ -196,11 +212,19 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
-        with:
-          submodules: true
 
+      # Initialize only top-level submodules: some grammar repos contain
+      # nested submodules (e.g. tree-sitter-cuda/tree-sitter-cpp) that have no
+      # .gitmodules entry and are not needed to build the grammars.
       - name: Rewrite submodule URLs for CI
-        run: git config --global url."https://github.com/".insteadOf "git@github.com:"
+        shell: bash
+        run: |
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git config --global core.longpaths true
+
+      - name: Check out submodules
+        shell: bash
+        run: git submodule update --init --force --depth=1 --jobs 8
 
       - name: Configure JDK 17
         uses: actions/setup-java@v5
@@ -278,11 +302,19 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
-        with:
-          submodules: true
 
+      # Initialize only top-level submodules: some grammar repos contain
+      # nested submodules (e.g. tree-sitter-cuda/tree-sitter-cpp) that have no
+      # .gitmodules entry and are not needed to build the grammars.
       - name: Rewrite submodule URLs for CI
-        run: git config --global url."https://github.com/".insteadOf "git@github.com:"
+        shell: bash
+        run: |
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git config --global core.longpaths true
+
+      - name: Check out submodules
+        shell: bash
+        run: git submodule update --init --force --depth=1 --jobs 8
 
       - name: Configure JDK 17
         uses: actions/setup-java@v5
@@ -337,11 +369,19 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
-        with:
-          submodules: true
 
+      # Initialize only top-level submodules: some grammar repos contain
+      # nested submodules (e.g. tree-sitter-cuda/tree-sitter-cpp) that have no
+      # .gitmodules entry and are not needed to build the grammars.
       - name: Rewrite submodule URLs for CI
-        run: git config --global url."https://github.com/".insteadOf "git@github.com:"
+        shell: bash
+        run: |
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git config --global core.longpaths true
+
+      - name: Check out submodules
+        shell: bash
+        run: git submodule update --init --force --depth=1 --jobs 8
 
       - name: Configure JDK 17
         uses: actions/setup-java@v5

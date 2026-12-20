@@ -65,11 +65,12 @@ if (grammarTag == null) {
         if (code == 0 && tag.isNotEmpty()) tag.removePrefix("v") else null
     }
 }
+val kmpVersion = "1.0.3"
 val publishVersion: String = if (langName == "smali") {
-    "1.0.0.2"
+    "$kmpVersion-fixed.1.0.0"
 } else {
     check(grammarTag != null) { "Cannot determine version for grammar $langName (git describe failed)" }
-    "$grammarTag.2"
+    "$kmpVersion-fixed.$grammarTag"
 }
 version = publishVersion
 

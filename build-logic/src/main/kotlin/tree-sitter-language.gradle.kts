@@ -82,9 +82,11 @@ val grammarVersion: String = if (grammarName == "smali") {
 } else {
     resolveGrammarVersion()
 }
-// Release suffix: the grammar tag version was already published, so append
-// .2 (x.x.x.2) for this project's publications.
-val publishVersion: String = "$grammarVersion.2"
+// Release version: the KMP library version, a "-fixed." marker and the
+// grammar repository tag as the semver prerelease part
+// (e.g. tree-sitter-java v0.23.5 -> 1.0.3-fixed.0.23.5).
+val kmpVersion = "1.0.3"
+val publishVersion: String = "$kmpVersion-fixed.$grammarVersion"
 version = publishVersion
 val jniLibName: String = "ktreesitter-$grammarName"
 
